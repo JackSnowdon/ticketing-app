@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Booking, BookingItem, Event, TicketType, Venue
+from .models import Booking, BookingItem, Event, Ticket, TicketType, Venue
 
 
 @admin.register(Venue)
@@ -42,3 +42,19 @@ class BookingAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("reference", "user__username")
     inlines = [BookingItemInline]
+
+
+@admin.register(Ticket)
+class TicketAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "booking_item",
+        "status",
+        "scanned_at",
+        "scanned_by",
+        "created_at",
+    )
+    list_filter = ("status",)
+    search_fields = ("id", "booking_item__booking__reference")
+    readonly_fields = ("id", "created_at")
+    raw_id_fields = ("booking_item", "scanned_by")
