@@ -14,6 +14,7 @@ from api.views.bookings import (
 from api.views.events import EventDetailAPIView, EventListAPIView
 from api.views.health import health_check
 from api.views.accounts import RegisterAPIView, MeAPIView
+from api.views.tickets import TicketQRCodeAPIView
 
 urlpatterns = [
     path("health/", health_check, name="health-check"),
@@ -38,6 +39,11 @@ urlpatterns = [
         "bookings/<str:reference>/confirm/",
         BookingConfirmAPIView.as_view(),
         name="booking-confirm",
+    ),
+    path(
+        "bookings/<str:reference>/tickets/<str:ticket_reference>/qr/",
+        TicketQRCodeAPIView.as_view(),
+        name="ticket-qr",
     ),
     path(
         "auth/token/",
