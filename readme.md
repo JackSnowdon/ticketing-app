@@ -62,6 +62,8 @@ It uses a Django REST Framework backend, a React + Vite frontend, JWT authentica
 - Transactional booking service to reduce the risk of overselling
 - Cancelled bookings return tickets to availability
 - Users can only access their own bookings
+- Temporary booking confirmation endpoint (stands in for payment until a payment system exists)
+- Confirmed bookings issue one individual ticket per seat, each with a readable reference such as `A1B2C3D4E5F6-02`
 
 ### Authentication
 
@@ -206,6 +208,23 @@ GET /api/bookings/<reference>/
 
 Returns a single booking using its unique reference.
 
+Each booking item includes its issued tickets. Tickets only exist once a booking is confirmed:
+
+```json
+"tickets": [
+  { "reference": "A1B2C3D4E5F6-01", "status": "valid" },
+  { "reference": "A1B2C3D4E5F6-02", "status": "valid" }
+]
+```
+
+```http
+POST /api/bookings/<reference>/confirm/
+```
+
+Confirms the authenticated user's pending booking and issues its tickets. **Temporary:** this stands in for payment and should be removed or restricted to a payment webhook once payments exist.
+
+Returns `400` if the booking is already confirmed, is cancelled, or booking has closed for the event.
+
 ```http
 POST /api/bookings/<reference>/cancel/
 ```
@@ -221,6 +240,9 @@ Cancels the authenticated user’s booking and returns its tickets to availabili
 - Bookings are created through a transactional service to reduce overselling risk.
 - Cancelling a booking returns its tickets to availability.
 - Users can only view and cancel their own bookings.
+- Booking and confirmation close when the doors open (or at the start time if no door time is set).
+- Confirming a booking issues one ticket per seat with a unique, readable reference.
+- Customers can cancel pending bookings, but not confirmed ones. Cancellation requests are planned.
 
 ## Project structure
 

@@ -339,6 +339,29 @@
           },
           "response": []
         },
+                {
+          "name": "Confirm booking (temporary, stands in for payment)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{booking_reference}}/confirm/",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{booking_reference}}", "confirm", ""]
+            }
+          },
+          "response": []
+        },
         {
           "name": "Cancel booking",
           "request": {

@@ -5,16 +5,31 @@ from django.db import transaction
 from django.utils import timezone
 
 from tickets.exceptions import (
+    BookingClosedError,
     EventNotPublishedError,
     InsufficientTicketsError,
+    InvalidBookingStateError,
     InvalidQuantityError,
     TicketingError,
 )
-from tickets.models import Booking, BookingItem, TicketType
+from tickets.models import Booking, BookingItem, Ticket, TicketType
 
 
 def generate_booking_reference():
     return uuid.uuid4().hex[:12].upper()
+
+
+def booking_closes_at(event):
+    return event.doors_open_at or event.starts_at
+
+
+def ensure_booking_open(event):
+    if timezone.now() >= booking_closes_at(event):
+        raise BookingClosedError("Booking has closed for this event.")
+
+
+def build_ticket_reference(booking: Booking, number: int) -> str:
+    return f"{booking.reference}-{number:02d}"
 
 
 @transaction.atomic
@@ -37,8 +52,7 @@ def create_booking(*, user, ticket_type_id: int, quantity: int) -> Booking:
     if not event.is_published:
         raise EventNotPublishedError("This event is not available for booking.")
 
-    if event.starts_at <= timezone.now():
-        raise EventNotPublishedError("This event has already started.")
+    ensure_booking_open(event)
 
     if quantity > ticket_type.max_per_booking:
         raise InvalidQuantityError(
@@ -74,7 +88,7 @@ def get_user_booking(*, user, reference: str) -> Booking:
     try:
         return (
             Booking.objects
-            .prefetch_related("items__ticket_type__event")
+            .prefetch_related("items__ticket_type__event", "items__tickets")
             .get(
                 reference=reference,
                 user=user,
@@ -116,6 +130,51 @@ def cancel_booking(*, user, reference: str) -> Booking:
         ticket_type.save(update_fields=["quantity_available"])
 
     booking.status = Booking.Status.CANCELLED
+    booking.save(update_fields=["status", "updated_at"])
+
+    return booking
+
+
+@transaction.atomic
+def confirm_booking(*, user, reference: str) -> Booking:
+    try:
+        booking = (
+            Booking.objects
+            .select_for_update()
+            .prefetch_related("items__ticket_type__event")
+            .get(
+                reference=reference,
+                user=user,
+            )
+        )
+    except Booking.DoesNotExist as exc:
+        raise Booking.DoesNotExist("Booking not found.") from exc
+
+    if booking.status == Booking.Status.CONFIRMED:
+        raise InvalidBookingStateError("This booking is already confirmed.")
+
+    if booking.status == Booking.Status.CANCELLED:
+        raise InvalidBookingStateError("A cancelled booking cannot be confirmed.")
+
+    for item in booking.items.all():
+        ensure_booking_open(item.ticket_type.event)
+
+    tickets = []
+    n = 1
+
+    for item in booking.items.all():
+        for _ in range(item.quantity):
+            tickets.append(
+                Ticket(
+                    booking_item=item,
+                    reference=build_ticket_reference(booking, n),
+                )
+            )
+            n += 1
+
+    Ticket.objects.bulk_create(tickets)
+
+    booking.status = Booking.Status.CONFIRMED
     booking.save(update_fields=["status", "updated_at"])
 
     return booking

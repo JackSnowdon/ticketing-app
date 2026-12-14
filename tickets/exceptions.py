@@ -12,3 +12,15 @@ class InvalidQuantityError(TicketingError):
 
 class EventNotPublishedError(TicketingError):
     pass
+
+
+class InvalidTicketCodeError(TicketingError):
+    pass
+
+
+class InvalidBookingStateError(TicketingError):
+    pass
+
+
+class BookingClosedError(EventNotPublishedError):
+    pass

@@ -4,7 +4,8 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from accounts.models import Address
-from tickets.models import Event, TicketType, Venue
+from tickets.models import Event, Ticket, TicketType, Venue
+from tickets.services.bookings import build_ticket_reference
 
 User = get_user_model()
 
@@ -72,3 +73,14 @@ def create_event_with_tickets(
     )
 
     return event, standard, vip
+
+
+def create_ticket(booking_item, **kwargs):
+    booking = booking_item.booking
+    number = Ticket.objects.filter(booking_item__booking=booking).count() + 1
+
+    return Ticket.objects.create(
+        booking_item=booking_item,
+        reference=build_ticket_reference(booking, number),
+        **kwargs,
+    )
