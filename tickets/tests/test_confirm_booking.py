@@ -69,3 +69,19 @@ class ConfirmBookingTests(TestCase):
         self.booking.refresh_from_db()
         self.assertEqual(self.booking.status, Booking.Status.PENDING)
         self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_tickets_get_sequential_readable_references(self):
+        confirm_booking(user=self.user, reference=self.booking.reference)
+
+        references = list(
+            Ticket.objects.order_by("reference").values_list("reference", flat=True)
+        )
+
+        self.assertEqual(
+            references,
+            [
+                f"{self.booking.reference}-01",
+                f"{self.booking.reference}-02",
+                f"{self.booking.reference}-03",
+            ],
+        )

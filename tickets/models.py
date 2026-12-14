@@ -148,6 +148,7 @@ class Ticket(models.Model):
         CANCELLED = "cancelled", "Cancelled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    reference = models.CharField(max_length=32, unique=True)
     booking_item = models.ForeignKey(
         BookingItem,
         on_delete=models.CASCADE,
@@ -184,4 +185,4 @@ class Ticket(models.Model):
         ]
 
     def __str__(self):
-        return f"Ticket {self.id} ({self.status})"
+        return f"Ticket {self.reference} ({self.status})"

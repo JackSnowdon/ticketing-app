@@ -47,7 +47,7 @@ class BookingAdmin(admin.ModelAdmin):
 @admin.register(Ticket)
 class TicketAdmin(admin.ModelAdmin):
     list_display = (
-        "id",
+        "reference",
         "booking_item",
         "status",
         "scanned_at",
@@ -55,6 +55,6 @@ class TicketAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("status",)
-    search_fields = ("id", "booking_item__booking__reference")
+    search_fields = ("reference", "id", "booking_item__booking__reference")
     readonly_fields = ("id", "created_at")
     raw_id_fields = ("booking_item", "scanned_by")

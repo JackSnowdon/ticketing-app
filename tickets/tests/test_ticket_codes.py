@@ -3,7 +3,7 @@ from django.test import TestCase, override_settings
 from tickets.exceptions import InvalidTicketCodeError
 from tickets.models import Booking, BookingItem, Ticket
 from tickets.services.ticket_codes import make_ticket_code, read_ticket_code
-from tickets.tests.factories import create_event_with_tickets, create_user
+from tickets.tests.factories import create_event_with_tickets, create_ticket, create_user
 
 
 class TicketCodeTests(TestCase):
@@ -17,7 +17,7 @@ class TicketCodeTests(TestCase):
             quantity=1,
             unit_price=standard.price,
         )
-        self.ticket = Ticket.objects.create(booking_item=item)
+        self.ticket = create_ticket(item)
 
     def test_round_trip_returns_ticket_id(self):
         code = make_ticket_code(self.ticket)

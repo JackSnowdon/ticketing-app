@@ -28,6 +28,10 @@ def ensure_booking_open(event):
         raise BookingClosedError("Booking has closed for this event.")
 
 
+def build_ticket_reference(booking: Booking, number: int) -> str:
+    return f"{booking.reference}-{number:02d}"
+
+
 @transaction.atomic
 def create_booking(*, user, ticket_type_id: int, quantity: int) -> Booking:
     if quantity <= 0:
@@ -155,11 +159,19 @@ def confirm_booking(*, user, reference: str) -> Booking:
     for item in booking.items.all():
         ensure_booking_open(item.ticket_type.event)
 
-    tickets = [
-        Ticket(booking_item=item)
-        for item in booking.items.all()
-        for _ in range(item.quantity)
-    ]
+    tickets = []
+    n = 1
+
+    for item in booking.items.all():
+        for _ in range(item.quantity):
+            tickets.append(
+                Ticket(
+                    booking_item=item,
+                    reference=build_ticket_reference(booking, n),
+                )
+            )
+            n += 1
+
     Ticket.objects.bulk_create(tickets)
 
     booking.status = Booking.Status.CONFIRMED
