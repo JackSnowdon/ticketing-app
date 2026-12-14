@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from tickets.exceptions import (
+    BookingClosedError,
     EventNotPublishedError,
     InsufficientTicketsError,
     InvalidBookingStateError,
@@ -16,6 +17,15 @@ from tickets.models import Booking, BookingItem, Ticket, TicketType
 
 def generate_booking_reference():
     return uuid.uuid4().hex[:12].upper()
+
+
+def booking_closes_at(event):
+    return event.doors_open_at or event.starts_at
+
+
+def ensure_booking_open(event):
+    if timezone.now() >= booking_closes_at(event):
+        raise BookingClosedError("Booking has closed for this event.")
 
 
 @transaction.atomic
@@ -38,8 +48,7 @@ def create_booking(*, user, ticket_type_id: int, quantity: int) -> Booking:
     if not event.is_published:
         raise EventNotPublishedError("This event is not available for booking.")
 
-    if event.starts_at <= timezone.now():
-        raise EventNotPublishedError("This event has already started.")
+    ensure_booking_open(event)
 
     if quantity > ticket_type.max_per_booking:
         raise InvalidQuantityError(
@@ -128,7 +137,7 @@ def confirm_booking(*, user, reference: str) -> Booking:
         booking = (
             Booking.objects
             .select_for_update()
-            .prefetch_related("items")
+            .prefetch_related("items__ticket_type__event")
             .get(
                 reference=reference,
                 user=user,
@@ -142,6 +151,9 @@ def confirm_booking(*, user, reference: str) -> Booking:
 
     if booking.status == Booking.Status.CANCELLED:
         raise InvalidBookingStateError("A cancelled booking cannot be confirmed.")
+
+    for item in booking.items.all():
+        ensure_booking_open(item.ticket_type.event)
 
     tickets = [
         Ticket(booking_item=item)

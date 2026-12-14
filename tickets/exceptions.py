@@ -20,3 +20,7 @@ class InvalidTicketCodeError(TicketingError):
 
 class InvalidBookingStateError(TicketingError):
     pass
+
+
+class BookingClosedError(EventNotPublishedError):
+    pass
