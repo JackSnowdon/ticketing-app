@@ -88,7 +88,7 @@ def get_user_booking(*, user, reference: str) -> Booking:
     try:
         return (
             Booking.objects
-            .prefetch_related("items__ticket_type__event")
+            .prefetch_related("items__ticket_type__event", "items__tickets")
             .get(
                 reference=reference,
                 user=user,

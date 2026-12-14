@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import (
 
 from api.views.bookings import (
     BookingCancelAPIView,
+    BookingConfirmAPIView,
     BookingDetailAPIView,
     BookingListCreateAPIView,
 )
@@ -32,6 +33,11 @@ urlpatterns = [
         "bookings/<str:reference>/cancel/",
         BookingCancelAPIView.as_view(),
         name="booking-cancel",
+    ),
+    path(
+        "bookings/<str:reference>/confirm/",
+        BookingConfirmAPIView.as_view(),
+        name="booking-confirm",
     ),
     path(
         "auth/token/",

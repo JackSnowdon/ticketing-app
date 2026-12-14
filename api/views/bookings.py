@@ -11,6 +11,7 @@ from tickets.exceptions import TicketingError
 from tickets.models import Booking
 from tickets.services.bookings import (
     cancel_booking,
+    confirm_booking,
     create_booking,
     get_user_booking,
 )
@@ -26,7 +27,7 @@ class BookingListCreateAPIView(generics.ListCreateAPIView):
         return (
             Booking.objects
             .filter(user=self.request.user)
-            .prefetch_related("items__ticket_type__event")
+            .prefetch_related("items__ticket_type__event", "items__tickets")
         )
 
     def get_serializer_class(self):
@@ -80,6 +81,35 @@ class BookingCancelAPIView(generics.GenericAPIView):
     def post(self, request, *args, **kwargs):
         try:
             booking = cancel_booking(
+                user=request.user,
+                reference=self.kwargs["reference"],
+            )
+        except Booking.DoesNotExist as exc:
+            raise NotFound("Booking not found.") from exc
+        except TicketingError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        output = BookingSerializer(booking)
+        return Response(output.data, status=status.HTTP_200_OK)
+
+
+class BookingConfirmAPIView(generics.GenericAPIView):
+    """
+    Handles POST /api/bookings/<reference>/confirm/.
+
+    TEMPORARY: stands in for payment. Remove or restrict to the payment
+    webhook once a real payment flow exists.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = BookingSerializer
+
+    def post(self, request, *args, **kwargs):
+        try:
+            booking = confirm_booking(
                 user=request.user,
                 reference=self.kwargs["reference"],
             )

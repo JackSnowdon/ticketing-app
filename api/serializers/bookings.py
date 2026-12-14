@@ -1,7 +1,12 @@
 from rest_framework import serializers
 
-from tickets.models import Booking, BookingItem, TicketType
+import tickets
+from tickets.models import Booking, BookingItem, Ticket, TicketType
 
+class TicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ["reference", "status"]
 
 class BookingItemSerializer(serializers.ModelSerializer):
     ticket_type_name = serializers.CharField(
@@ -21,6 +26,7 @@ class BookingItemSerializer(serializers.ModelSerializer):
         source="ticket_type.event.id",
         read_only=True
     )
+    tickets = serializers.SerializerMethodField()
 
     class Meta:
         model = BookingItem
@@ -33,7 +39,12 @@ class BookingItemSerializer(serializers.ModelSerializer):
             "quantity",
             "unit_price",
             "line_total",
+            "tickets",
         ]
+
+    def get_tickets(self, obj):
+        tickets = sorted(obj.tickets.all(), key=lambda ticket: ticket.reference)
+        return TicketSerializer(tickets, many=True).data
 
 
 class BookingSerializer(serializers.ModelSerializer):
