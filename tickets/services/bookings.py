@@ -7,10 +7,11 @@ from django.utils import timezone
 from tickets.exceptions import (
     EventNotPublishedError,
     InsufficientTicketsError,
+    InvalidBookingStateError,
     InvalidQuantityError,
     TicketingError,
 )
-from tickets.models import Booking, BookingItem, TicketType
+from tickets.models import Booking, BookingItem, Ticket, TicketType
 
 
 def generate_booking_reference():
@@ -116,6 +117,40 @@ def cancel_booking(*, user, reference: str) -> Booking:
         ticket_type.save(update_fields=["quantity_available"])
 
     booking.status = Booking.Status.CANCELLED
+    booking.save(update_fields=["status", "updated_at"])
+
+    return booking
+
+
+@transaction.atomic
+def confirm_booking(*, user, reference: str) -> Booking:
+    try:
+        booking = (
+            Booking.objects
+            .select_for_update()
+            .prefetch_related("items")
+            .get(
+                reference=reference,
+                user=user,
+            )
+        )
+    except Booking.DoesNotExist as exc:
+        raise Booking.DoesNotExist("Booking not found.") from exc
+
+    if booking.status == Booking.Status.CONFIRMED:
+        raise InvalidBookingStateError("This booking is already confirmed.")
+
+    if booking.status == Booking.Status.CANCELLED:
+        raise InvalidBookingStateError("A cancelled booking cannot be confirmed.")
+
+    tickets = [
+        Ticket(booking_item=item)
+        for item in booking.items.all()
+        for _ in range(item.quantity)
+    ]
+    Ticket.objects.bulk_create(tickets)
+
+    booking.status = Booking.Status.CONFIRMED
     booking.save(update_fields=["status", "updated_at"])
 
     return booking
