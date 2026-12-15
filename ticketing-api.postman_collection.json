@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ticketing API",
-    "description": "Local collection for the Django REST Framework ticketing API.",
+    "description": "Collection for the Django REST Framework ticketing API. Run Register, then Login, then work through Bookings in order.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -27,6 +27,10 @@
     },
     {
       "key": "booking_reference",
+      "value": ""
+    },
+    {
+      "key": "ticket_reference",
       "value": ""
     }
   ],
@@ -54,8 +58,14 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/health/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "health", ""]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                ""
+              ]
             }
           },
           "response": []
@@ -92,14 +102,21 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register",
+                ""
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"demo_user\",\n  \"email\": \"demo@example.com\",\n  \"password\": \"StrongPassword123!\",\n  \"date_of_birth\": \"1998-05-20\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/register/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "register", ""]
             }
           },
           "response": []
@@ -132,14 +149,21 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/token/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "token",
+                ""
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"demo_user\",\n  \"password\": \"StrongPassword123!\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/token/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "token", ""]
             }
           },
           "response": []
@@ -152,8 +176,7 @@
               "script": {
                 "exec": [
                   "if (pm.response.code === 200) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('accessToken', data.access);",
+                  "    pm.collectionVariables.set('accessToken', pm.response.json().access);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -171,14 +194,52 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/token/refresh/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "token",
+                "refresh",
+                ""
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Current user (me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
             },
+            "method": "GET",
+            "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/token/refresh/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "token", "refresh", ""]
+              "raw": "{{baseUrl}}/api/auth/me/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me",
+                ""
+              ]
             }
           },
           "response": []
@@ -197,9 +258,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/tickets/events/?search=&city=&venue=&ordering=starts_at&page=1",
-              "host": ["{{baseUrl}}"],
-              "path": ["tickets", "events", ""],
+              "raw": "{{baseUrl}}/api/events/?search=&city=&venue=&ordering=starts_at&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                ""
+              ],
               "query": [
                 {
                   "key": "search",
@@ -235,9 +302,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/tickets/events/{{event_id}}/",
-              "host": ["{{baseUrl}}"],
-              "path": ["tickets", "events", "{{event_id}}", ""]
+              "raw": "{{baseUrl}}/api/events/{{event_id}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{event_id}}",
+                ""
+              ]
             }
           },
           "response": []
@@ -255,8 +329,7 @@
               "script": {
                 "exec": [
                   "if (pm.response.code === 201) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('booking_reference', data.reference);",
+                  "    pm.collectionVariables.set('booking_reference', pm.response.json().reference);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -281,14 +354,20 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ""
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"ticket_type_id\": {{ticket_type_id}},\n  \"quantity\": 2\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/bookings/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bookings", ""]
             }
           },
           "response": []
@@ -310,14 +389,35 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/bookings/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bookings", ""]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ""
+              ]
             }
           },
           "response": []
         },
         {
           "name": "Booking detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const items = pm.response.json().items || [];",
+                  "    const first = items.flatMap(i => i.tickets || [])[0];",
+                  "    if (first) { pm.collectionVariables.set('ticket_reference', first.reference); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "auth": {
               "type": "bearer",
@@ -333,14 +433,36 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/bookings/{{booking_reference}}/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bookings", "{{booking_reference}}", ""]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_reference}}",
+                ""
+              ]
             }
           },
           "response": []
         },
-                {
+        {
           "name": "Confirm booking (temporary, stands in for payment)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const items = pm.response.json().items || [];",
+                  "    const first = items.flatMap(i => i.tickets || [])[0];",
+                  "    if (first) { pm.collectionVariables.set('ticket_reference', first.reference); }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "auth": {
               "type": "bearer",
@@ -356,9 +478,51 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/bookings/{{booking_reference}}/confirm/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bookings", "{{booking_reference}}", "confirm", ""]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_reference}}",
+                "confirm",
+                ""
+              ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Ticket QR code (SVG)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{booking_reference}}/tickets/{{ticket_reference}}/qr/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_reference}}",
+                "tickets",
+                "{{ticket_reference}}",
+                "qr",
+                ""
+              ]
+            },
+            "description": "Owner only, valid tickets only. Returns an SVG image."
           },
           "response": []
         },
@@ -379,8 +543,16 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/bookings/{{booking_reference}}/cancel/",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bookings", "{{booking_reference}}", "cancel", ""]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                "{{booking_reference}}",
+                "cancel",
+                ""
+              ]
             }
           },
           "response": []
