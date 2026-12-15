@@ -35,7 +35,6 @@ class EventSerializer(serializers.ModelSerializer):
             "venue",
             "starts_at",
             "doors_open_at",
-            "is_published",
             "ticket_types",
         ]
 
@@ -69,5 +68,4 @@ class EventListSerializer(serializers.ModelSerializer):
             "venue",
             "starts_at",
             "doors_open_at",
-            "is_published",
         ]

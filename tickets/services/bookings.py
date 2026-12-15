@@ -12,7 +12,13 @@ from tickets.exceptions import (
     InvalidQuantityError,
     TicketingError,
 )
-from tickets.models import Booking, BookingItem, Ticket, TicketType
+from tickets.models import (
+    Booking, 
+    BookingItem, 
+    Event, 
+    Ticket, 
+    TicketType
+)
 
 
 def generate_booking_reference():
@@ -49,7 +55,7 @@ def create_booking(*, user, ticket_type_id: int, quantity: int) -> Booking:
 
     event = ticket_type.event
 
-    if not event.is_published:
+    if event.status != Event.Status.PUBLISHED:
         raise EventNotPublishedError("This event is not available for booking.")
 
     ensure_booking_open(event)
@@ -157,7 +163,12 @@ def confirm_booking(*, user, reference: str) -> Booking:
         raise InvalidBookingStateError("A cancelled booking cannot be confirmed.")
 
     for item in booking.items.all():
-        ensure_booking_open(item.ticket_type.event)
+        event = item.ticket_type.event
+
+        if event.status != Event.Status.PUBLISHED:
+            raise EventNotPublishedError("This event is not available for booking.")
+
+        ensure_booking_open(event)
 
     tickets = []
     n = 1

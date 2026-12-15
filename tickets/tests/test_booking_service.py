@@ -7,7 +7,7 @@ from tickets.exceptions import (
     InvalidQuantityError,
     TicketingError,
 )
-from tickets.models import Booking
+from tickets.models import Booking, Event
 from tickets.services.bookings import create_booking
 from tickets.tests.factories import create_event_with_tickets, create_user
 
@@ -64,15 +64,21 @@ class CreateBookingServiceTests(TestCase):
             )
 
     def test_rejects_unpublished_event(self):
-        self.event.is_published = False
-        self.event.save()
+        for status in (
+            Event.Status.DRAFT,
+            Event.Status.PENDING_APPROVAL,
+            Event.Status.CANCELLED,
+        ):
+            with self.subTest(status=status):
+                self.event.status = status
+                self.event.save(update_fields=["status"])
 
-        with self.assertRaises(EventNotPublishedError):
-            create_booking(
-                user=self.user,
-                ticket_type_id=self.standard.id,
-                quantity=1,
-            )
+                with self.assertRaises(EventNotPublishedError):
+                    create_booking(
+                        user=self.user,
+                        ticket_type_id=self.standard.id,
+                        quantity=1,
+                    )
 
     def test_generates_unique_references(self):
         first = create_booking(
