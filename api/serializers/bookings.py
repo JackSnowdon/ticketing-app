@@ -54,7 +54,6 @@ class BookingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Booking
         fields = [
-            "id",
             "reference",
             "status",
             "created_at",

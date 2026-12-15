@@ -96,7 +96,7 @@ export default function MyBookingsPage() {
       ) : (
         <ul className="booking-list">
           {bookings.map((booking) => (
-            <li className="booking-card" key={booking.id}>
+            <li className="booking-card" key={booking.reference}>
               <div className="booking-header">
                 <h2>{booking.reference}</h2>
                 <span className={`status status-${booking.status}`}>
@@ -106,8 +106,6 @@ export default function MyBookingsPage() {
 
               <ul className="ticket-list">
                 {booking.items.map((item) => {
-                  console.log("booking item:", item);
-
                   return (
                     <li className="ticket-item" key={item.id}>
                       <Link

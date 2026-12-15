@@ -91,6 +91,23 @@ class BookingAPITests(APITestCase):
             "Not enough tickets are available for this booking.",
         )
 
+    def test_booking_responses_do_not_expose_internal_id(self):
+        created = self.client.post(
+            self.url,
+            {"ticket_type_id": self.standard.id, "quantity": 1},
+            format="json",
+        )
+        reference = created.data["reference"]
+
+        detail = self.client.get(
+            reverse("booking-detail", kwargs={"reference": reference})
+        )
+        listing = self.client.get(self.url)
+
+        self.assertNotIn("id", created.data)
+        self.assertNotIn("id", detail.data)
+        self.assertNotIn("id", listing.data["results"][0])
+
 
 class BookingAPIAuthenticationTests(APITestCase):
     def setUp(self):
