@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Booking, BookingItem, Event, Ticket, TicketType, Venue
+from .models import (
+    Booking, 
+    BookingItem, 
+    Event, 
+    Ticket, 
+    TicketType, 
+    Venue, 
+    VenueMembership,
+)
 
 
 @admin.register(Venue)
@@ -58,3 +66,12 @@ class TicketAdmin(admin.ModelAdmin):
     search_fields = ("reference", "id", "booking_item__booking__reference")
     readonly_fields = ("id", "created_at")
     raw_id_fields = ("booking_item", "scanned_by")
+
+
+@admin.register(VenueMembership)
+class VenueMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "venue", "role", "created_at")
+    list_filter = ("role", "venue")
+    search_fields = ("user__username", "venue__name")
+    raw_id_fields = ("user",)
+    readonly_fields = ("created_at",)

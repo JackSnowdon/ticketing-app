@@ -28,6 +28,41 @@ class Venue(models.Model):
         super().save(*args, **kwargs)
 
 
+class VenueMembership(models.Model):
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        PROMOTER = "promoter", "Promoter"
+        DOOR_STAFF = "door_staff", "Door staff"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="venue_memberships",
+    )
+    venue = models.ForeignKey(
+        Venue,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    role = models.CharField(max_length=20, choices=Role.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["venue__name", "role"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "venue"],
+                name="unique_membership_per_user_per_venue",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["venue", "role"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.get_role_display()} at {self.venue}"
+
+
 class Event(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
