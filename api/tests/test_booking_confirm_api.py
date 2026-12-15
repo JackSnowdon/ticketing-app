@@ -3,7 +3,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from tickets.models import Booking, Ticket
+from tickets.models import Booking, Event, Ticket
 from tickets.services.bookings import create_booking
 from tickets.tests.factories import create_event_with_tickets, create_user
 
@@ -118,3 +118,16 @@ class BookingConfirmAPITests(APITestCase):
             response.data["detail"],
             "Confirmed bookings cannot be cancelled.",
         )
+
+    def test_confirm_after_event_cancelled_returns_400(self):
+        self.event.status = Event.Status.CANCELLED
+        self.event.save(update_fields=["status"])
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["detail"],
+            "This event is not available for booking.",
+        )
+        self.assertEqual(Ticket.objects.count(), 0)
