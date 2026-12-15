@@ -64,6 +64,12 @@ class VenueMembership(models.Model):
 
 
 class Event(models.Model):
+    class Status(models.TextChoices):
+            DRAFT = "draft", "Draft"
+            PENDING_APPROVAL = "pending_approval", "Pending approval"
+            PUBLISHED = "published", "Published"
+            CANCELLED = "cancelled", "Cancelled"
+
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     venue = models.ForeignKey(
@@ -74,6 +80,19 @@ class Event(models.Model):
     starts_at = models.DateTimeField()
     doors_open_at = models.DateTimeField(null=True, blank=True)
     is_published = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_events",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -82,6 +101,7 @@ class Event(models.Model):
         indexes = [
             models.Index(fields=["starts_at"]),
             models.Index(fields=["is_published", "starts_at"]),
+            models.Index(fields=["status", "starts_at"]),
         ]
 
     def __str__(self):
