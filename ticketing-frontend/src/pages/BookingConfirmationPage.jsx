@@ -42,9 +42,14 @@ export default function BookingConfirmationPage() {
   return (
     <main>
       <div className="confirmation-banner">
-        <h1>Booking confirmed</h1>
+        <h1>
+          {booking.status === "confirmed"
+            ? "Booking confirmed"
+            : "Booking request made"}
+        </h1>
         <p>
-          Your booking reference is <strong>{booking.reference}, please keep it for your records.</strong>
+          Your booking reference is{" "}
+          <strong>{booking.reference}</strong>. Please keep it for your records.
         </p>
       </div>
 

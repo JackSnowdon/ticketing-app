@@ -118,7 +118,7 @@ export default function BookingPage() {
         {error && <p className="form-error">{error}</p>}
 
         <button className="button" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Creating booking…" : "Confirm booking"}
+          {isSubmitting ? "Requesting booking…" : "Request booking"}
         </button>
       </form>
 
