@@ -21,7 +21,7 @@ class EventListAPIView(generics.ListAPIView):
 
         return (
             Event.objects.filter(
-                is_published=True,
+                status=Event.Status.PUBLISHED,
                 starts_at__gte=now,
             )
             .select_related("venue")
@@ -34,7 +34,7 @@ class EventDetailAPIView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return (
-            Event.objects.filter(is_published=True)
+            Event.objects.filter(status=Event.Status.PUBLISHED)
             .select_related("venue")
             .prefetch_related("ticket_types")
         )

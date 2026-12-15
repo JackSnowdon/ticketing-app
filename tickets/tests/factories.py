@@ -51,7 +51,7 @@ def create_event_with_tickets(
         title="Test Event",
         venue=venue,
         starts_at=timezone.now() + timezone.timedelta(days=starts_in_days),
-        is_published=True,
+        status=Event.Status.PUBLISHED,
     )
 
     standard = TicketType.objects.create(

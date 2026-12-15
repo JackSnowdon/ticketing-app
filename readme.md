@@ -53,6 +53,7 @@ It uses a Django REST Framework backend, a React + Vite frontend, JWT authentica
 - Filtering by city and venue
 - Ordering by event start time
 - Ticket availability and maximum-per-booking rules
+- Events move through a status lifecycle (draft, pending approval, published, cancelled). Only published events are public.
 
 ### Bookings
 
@@ -223,7 +224,7 @@ POST /api/bookings/<reference>/confirm/
 
 Confirms the authenticated user's pending booking and issues its tickets. **Temporary:** this stands in for payment and should be removed or restricted to a payment webhook once payments exist.
 
-Returns `400` if the booking is already confirmed, is cancelled, or booking has closed for the event.
+Returns `400` if the booking is already confirmed, is cancelled, booking has closed for the event, or the event is no longer published.
 
 ```http
 POST /api/bookings/<reference>/cancel/
@@ -243,6 +244,8 @@ Cancels the authenticated user’s booking and returns its tickets to availabili
 - Booking and confirmation close when the doors open (or at the start time if no door time is set).
 - Confirming a booking issues one ticket per seat with a unique, readable reference.
 - Customers can cancel pending bookings, but not confirmed ones. Cancellation requests are planned.
+- Events have a status: `draft`, `pending_approval`, `published` or `cancelled`. Rejected events return to `draft`.
+- Only published events can be booked or confirmed, so cancelling an event also stops confirmations on existing pending bookings.
 
 ## Project structure
 
@@ -387,7 +390,7 @@ Cloudflare:
 The frontend is configured with:
 
 ```env
-VITE_API_BASE_URL=[https://ticketfast-api-ea43d8acd123.herokuapp.com](https://ticketfast-api-ea43d8acd123.herokuapp.com)
+VITE_API_BASE_URL=https://ticketfast-api-ea43d8acd123.herokuapp.com
 ```
 
 ## Demo data
@@ -405,6 +408,7 @@ heroku run python manage.py seed_demo_data -a ticketfast-api-ea43d8acd123
 ```
 
 The command is idempotent, so it can safely be run more than once.
+I am currently triggering it through GitHub Actions
 
 ## Postman
 

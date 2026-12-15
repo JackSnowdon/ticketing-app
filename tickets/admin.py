@@ -20,10 +20,11 @@ class VenueAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("title", "venue", "starts_at", "is_published")
-    list_filter = ("is_published", "venue")
+    list_display = ("title", "venue", "starts_at", "status", "created_by")
+    list_filter = ("status", "venue")
     search_fields = ("title", "venue__name")
     date_hierarchy = "starts_at"
+    raw_id_fields = ("created_by",)
 
 
 @admin.register(TicketType)

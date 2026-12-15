@@ -100,7 +100,7 @@ class Command(BaseCommand):
             )
 
             if event_created:
-                event.is_published = True
+                event.status = Event.Status.PUBLISHED
                 event.save()
                 created_events += 1
 
