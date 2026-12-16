@@ -2,6 +2,11 @@ name: Seed TicketFast demo data
 
 on:
   workflow_dispatch:
+    inputs:
+      options:
+        description: "Extra options, e.g. --fixtures or --fixture sold-out"
+        required: false
+        default: ""
 
 jobs:
   seed:
@@ -16,6 +21,7 @@ jobs:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
           HEROKU_EMAIL: ${{ secrets.HEROKU_EMAIL }}
+          SEED_OPTIONS: ${{ inputs.options }}
         run: |
           echo "machine api.heroku.com login $HEROKU_EMAIL password $HEROKU_API_KEY" > ~/.netrc
           echo "machine git.heroku.com login $HEROKU_EMAIL password $HEROKU_API_KEY" >> ~/.netrc
@@ -24,4 +30,4 @@ jobs:
           heroku run:detached \
             --app "$HEROKU_APP_NAME" \
             --type=console \
-            python manage.py seed_demo_data
+            python manage.py seed_demo_data $SEED_OPTIONS

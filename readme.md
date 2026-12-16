@@ -397,11 +397,17 @@ VITE_API_BASE_URL=https://ticketfast-api-ea43d8acd123.herokuapp.com
 
 To create demo venues, events, and ticket types:
 
+## Demo data
+
 ```bash
-python manage.py seed_demo_data
+python manage.py seed_demo_data                  # showcase events only
+python manage.py seed_demo_data --fixture sold-out
+python manage.py seed_demo_data --fixtures       # every [Test] fixture group
 ```
 
-On Heroku:
+Re-running refreshes event dates and recalculates stock, so it is safe to repeat. Fixture groups: `sold-out`, `doors-open`, `no-door-time`, `past-event`, `unpublished`.
+
+On Heroku, run the **Seed TicketFast demo data** workflow from the Actions tab and put any options in the input box.
 
 ```bash
 heroku run python manage.py seed_demo_data -a ticketfast-api-ea43d8acd123
