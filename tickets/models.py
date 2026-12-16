@@ -79,7 +79,6 @@ class Event(models.Model):
     )
     starts_at = models.DateTimeField()
     doors_open_at = models.DateTimeField(null=True, blank=True)
-    is_published = models.BooleanField(default=False)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -100,7 +99,6 @@ class Event(models.Model):
         ordering = ["starts_at"]
         indexes = [
             models.Index(fields=["starts_at"]),
-            models.Index(fields=["is_published", "starts_at"]),
             models.Index(fields=["status", "starts_at"]),
         ]
 
