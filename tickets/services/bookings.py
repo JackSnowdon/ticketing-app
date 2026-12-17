@@ -140,18 +140,33 @@ def cancel_booking(*, user, reference: str) -> Booking:
 
     return booking
 
+# Lock order: event first, then booking (same as cancel_event) to avoid deadlocks.
 
 @transaction.atomic
 def confirm_booking(*, user, reference: str) -> Booking:
+    try:
+        preview = (
+            Booking.objects
+            .prefetch_related("items__ticket_type")
+            .get(reference=reference, user=user)
+        )
+    except Booking.DoesNotExist as exc:
+        raise Booking.DoesNotExist("Booking not found.") from exc
+
+    event_ids = sorted({item.ticket_type.event_id for item in preview.items.all()})
+    list(
+        Event.objects
+        .select_for_update()
+        .filter(pk__in=event_ids)
+        .order_by("pk")
+    )
+
     try:
         booking = (
             Booking.objects
             .select_for_update()
             .prefetch_related("items__ticket_type__event")
-            .get(
-                reference=reference,
-                user=user,
-            )
+            .get(reference=reference, user=user)
         )
     except Booking.DoesNotExist as exc:
         raise Booking.DoesNotExist("Booking not found.") from exc
