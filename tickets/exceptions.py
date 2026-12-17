@@ -24,3 +24,15 @@ class InvalidBookingStateError(TicketingError):
 
 class BookingClosedError(EventNotPublishedError):
     pass
+
+
+class EventPermissionError(TicketingError):
+    pass
+
+
+class InvalidEventTransitionError(TicketingError):
+    pass
+
+
+class EventValidationError(TicketingError):
+    pass
