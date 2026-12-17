@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -28,80 +31,6 @@ def validate_event_ready(event):
         raise EventValidationError(" ".join(problems))
 
 
-@transaction.atomic
-def _transition(
-    *,
-    user,
-    event,
-    action,
-    verb,
-    allowed_from,
-    to_status,
-    validate=False,
-    after=None,
-):
-    locked = (
-        Event.objects
-        .select_for_update(of=("self",))
-        .select_related("venue")
-        .get(pk=event.pk)
-    )
-
-    if not can_on_event(user, action, locked):
-        raise EventPermissionError("You do not have permission to do this.")
-
-    if locked.status not in allowed_from:
-        raise InvalidEventTransitionError(
-            f"You cannot {verb} an event that is "
-            f"{locked.get_status_display().lower()}."
-        )
-
-    if validate:
-        validate_event_ready(locked)
-
-    locked.status = to_status
-    locked.save(update_fields=["status", "updated_at"])
-
-    if after is not None:
-        after(locked)
-
-    return locked
-
-
-def submit_event(*, user, event):
-    return _transition(
-        user=user,
-        event=event,
-        action=Action.SUBMIT_EVENTS,
-        verb="submit",
-        allowed_from={Status.DRAFT},
-        to_status=Status.PENDING_APPROVAL,
-        validate=True,
-    )
-
-
-def publish_event(*, user, event):
-    return _transition(
-        user=user,
-        event=event,
-        action=Action.APPROVE_EVENTS,
-        verb="publish",
-        allowed_from={Status.DRAFT, Status.PENDING_APPROVAL},
-        to_status=Status.PUBLISHED,
-        validate=True,
-    )
-
-
-def reject_event(*, user, event):
-    return _transition(
-        user=user,
-        event=event,
-        action=Action.APPROVE_EVENTS,
-        verb="reject",
-        allowed_from={Status.PENDING_APPROVAL},
-        to_status=Status.DRAFT,
-    )
-
 # Lock order: event first, then bookings (same as confirm_booking).
 def _cancel_bookings_for(event):
     booking_ids = list(
@@ -128,13 +57,89 @@ def _cancel_bookings_for(event):
     )
 
 
-def cancel_event(*, user, event):
-    return _transition(
-        user=user,
-        event=event,
-        action=Action.CANCEL_EVENTS,
+@dataclass(frozen=True)
+class Transition:
+    verb: str
+    action: Action
+    allowed_from: frozenset
+    to_status: str
+    validate: bool = False
+    after: Callable | None = None
+
+
+# Order matters: it is the order actions will be shown to the frontend.
+TRANSITIONS = {
+    "submit": Transition(
+        verb="submit",
+        action=Action.SUBMIT_EVENTS,
+        allowed_from=frozenset({Status.DRAFT}),
+        to_status=Status.PENDING_APPROVAL,
+        validate=True,
+    ),
+    "publish": Transition(
+        verb="publish",
+        action=Action.APPROVE_EVENTS,
+        allowed_from=frozenset({Status.DRAFT, Status.PENDING_APPROVAL}),
+        to_status=Status.PUBLISHED,
+        validate=True,
+    ),
+    "reject": Transition(
+        verb="reject",
+        action=Action.APPROVE_EVENTS,
+        allowed_from=frozenset({Status.PENDING_APPROVAL}),
+        to_status=Status.DRAFT,
+    ),
+    "cancel": Transition(
         verb="cancel",
-        allowed_from={Status.PUBLISHED},
+        action=Action.CANCEL_EVENTS,
+        allowed_from=frozenset({Status.PUBLISHED}),
         to_status=Status.CANCELLED,
         after=_cancel_bookings_for,
+    ),
+}
+
+
+@transaction.atomic
+def _transition(*, user, event, transition):
+    locked = (
+        Event.objects
+        .select_for_update(of=("self",))
+        .select_related("venue")
+        .get(pk=event.pk)
     )
+
+    if not can_on_event(user, transition.action, locked):
+        raise EventPermissionError("You do not have permission to do this.")
+
+    if locked.status not in transition.allowed_from:
+        raise InvalidEventTransitionError(
+            f"You cannot {transition.verb} an event that is "
+            f"{locked.get_status_display().lower()}."
+        )
+
+    if transition.validate:
+        validate_event_ready(locked)
+
+    locked.status = transition.to_status
+    locked.save(update_fields=["status", "updated_at"])
+
+    if transition.after is not None:
+        transition.after(locked)
+
+    return locked
+
+
+def submit_event(*, user, event):
+    return _transition(user=user, event=event, transition=TRANSITIONS["submit"])
+
+
+def publish_event(*, user, event):
+    return _transition(user=user, event=event, transition=TRANSITIONS["publish"])
+
+
+def reject_event(*, user, event):
+    return _transition(user=user, event=event, transition=TRANSITIONS["reject"])
+
+
+def cancel_event(*, user, event):
+    return _transition(user=user, event=event, transition=TRANSITIONS["cancel"])
