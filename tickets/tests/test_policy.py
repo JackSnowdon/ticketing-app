@@ -1,8 +1,12 @@
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 
+from datetime import timedelta
+from django.utils import timezone
+
 from tickets.models import Venue, VenueMembership
-from tickets.services.policy import Action, can
+from tickets.services.policy import Action, PROMOTER_OWN_EVENTS_ONLY, can, can_on_event, Role
+from tickets.models import Event
 from tickets.tests.factories import create_user
 
 Role = VenueMembership.Role
@@ -99,3 +103,65 @@ class PolicyTests(TestCase):
 
         with self.assertNumQueries(1):
             can(self.user, Action.SCAN_TICKETS, self.venue)
+
+
+class CanOnEventTests(TestCase):
+    def setUp(self):
+        self.venue = Venue.objects.create(name="KK's", city="Wolverhampton")
+        self.owner = create_user(username="owner")
+        self.promoter = create_user(username="promoter")
+        self.other_promoter = create_user(username="other_promoter")
+        self.outsider = create_user(username="outsider")
+
+        for user, role in [
+            (self.owner, Role.OWNER),
+            (self.promoter, Role.PROMOTER),
+            (self.other_promoter, Role.PROMOTER),
+        ]:
+            VenueMembership.objects.create(user=user, venue=self.venue, role=role)
+
+        self.event = Event.objects.create(
+            title="Gig",
+            venue=self.venue,
+            starts_at=timezone.now() + timedelta(days=7),
+            created_by=self.promoter,
+        )
+
+    def test_promoter_can_act_on_own_event(self):
+        for action in PROMOTER_OWN_EVENTS_ONLY:
+            with self.subTest(action=action):
+                self.assertTrue(can_on_event(self.promoter, action, self.event))
+
+    def test_promoter_cannot_act_on_another_promoters_event(self):
+        for action in PROMOTER_OWN_EVENTS_ONLY:
+            with self.subTest(action=action):
+                self.assertFalse(
+                    can_on_event(self.other_promoter, action, self.event)
+                )
+
+    def test_promoter_cannot_act_on_event_with_no_creator(self):
+        self.event.created_by = None
+        self.event.save(update_fields=["created_by"])
+
+        self.assertFalse(
+            can_on_event(self.promoter, Action.MANAGE_EVENTS, self.event)
+        )
+
+    def test_promoter_cannot_publish_or_cancel_even_their_own_event(self):
+        for action in (Action.APPROVE_EVENTS, Action.CANCEL_EVENTS):
+            with self.subTest(action=action):
+                self.assertFalse(can_on_event(self.promoter, action, self.event))
+
+    def test_owner_can_manage_any_event_at_their_venue(self):
+        for action in (
+            Action.MANAGE_EVENTS,
+            Action.APPROVE_EVENTS,
+            Action.CANCEL_EVENTS,
+        ):
+            with self.subTest(action=action):
+                self.assertTrue(can_on_event(self.owner, action, self.event))
+
+    def test_outsider_cannot_act_on_event(self):
+        self.assertFalse(
+            can_on_event(self.outsider, Action.MANAGE_EVENTS, self.event)
+        )
