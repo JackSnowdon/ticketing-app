@@ -9,6 +9,8 @@ class Action(StrEnum):
     MANAGE_EVENTS = "manage_events"
     SUBMIT_EVENTS = "submit_events"
     APPROVE_EVENTS = "approve_events"
+    CANCEL_EVENTS = "cancel_events"
+    REQUEST_CANCELLATION = "request_cancellation"
     SCAN_TICKETS = "scan_tickets"
     MANAGE_MEMBERS = "manage_members"
 
@@ -18,16 +20,24 @@ ROLE_PERMISSIONS = {
         Action.MANAGE_EVENTS,
         Action.SUBMIT_EVENTS,
         Action.APPROVE_EVENTS,
+        Action.CANCEL_EVENTS,
         Action.SCAN_TICKETS,
         Action.MANAGE_MEMBERS,
     },
     Role.PROMOTER: {
         Action.MANAGE_EVENTS,
         Action.SUBMIT_EVENTS,
+        Action.REQUEST_CANCELLATION,
     },
     Role.DOOR_STAFF: {
         Action.SCAN_TICKETS,
     },
+}
+
+PROMOTER_OWN_EVENTS_ONLY = {
+    Action.MANAGE_EVENTS,
+    Action.SUBMIT_EVENTS,
+    Action.REQUEST_CANCELLATION,
 }
 
 
@@ -52,3 +62,19 @@ def can(user, action, venue):
         return False
 
     return action in ROLE_PERMISSIONS[role]
+
+
+def can_on_event(user, action, event):
+    if not can(user, action, event.venue):
+        return False
+
+    if user.is_superuser:
+        return True
+
+    if (
+        action in PROMOTER_OWN_EVENTS_ONLY
+        and get_role(user, event.venue) == Role.PROMOTER
+    ):
+        return event.created_by_id == user.id
+
+    return True
