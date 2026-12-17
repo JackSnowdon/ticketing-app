@@ -4,12 +4,15 @@ from django.test import TestCase
 from django.utils import timezone
 
 from tickets.exceptions import (
+    EventNotPublishedError,
     EventPermissionError,
     EventValidationError,
     InvalidEventTransitionError,
+    TicketingError,
 )
-from tickets.models import Event, TicketType, Venue, VenueMembership
-from tickets.services.events import publish_event, reject_event, submit_event
+from tickets.models import Booking, Event, Ticket, TicketType, Venue, VenueMembership
+from tickets.services.bookings import cancel_booking, confirm_booking ,create_booking
+from tickets.services.events import cancel_event, publish_event, reject_event, submit_event
 from tickets.tests.factories import create_user
 
 Role = VenueMembership.Role
@@ -211,3 +214,145 @@ class ReadinessValidationTests(EventTransitionTestCase):
         publish_event(user=self.owner, event=event)
 
         self.assertStatus(event, Status.PUBLISHED)
+
+
+class CancelEventTests(EventTransitionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.customer = create_user(username="customer")
+        self.event = self.make_event(status=Status.PUBLISHED)
+        self.ticket_type = self.event.ticket_types.get()
+
+    def book(self, quantity=2, *, confirm=False, ticket_type=None):
+        ticket_type = ticket_type or self.ticket_type
+        booking = create_booking(
+            user=self.customer,
+            ticket_type_id=ticket_type.pk,
+            quantity=quantity,
+        )
+
+        if confirm:
+            booking = confirm_booking(
+                user=self.customer,
+                reference=booking.reference,
+            )
+
+        return booking
+
+    def ticket_statuses(self, booking):
+        return set(
+            Ticket.objects
+            .filter(booking_item__booking=booking)
+            .values_list("status", flat=True)
+        )
+
+    def test_owner_can_cancel_a_published_event(self):
+        result = cancel_event(user=self.owner, event=self.event)
+
+        self.assertEqual(result.status, Status.CANCELLED)
+        self.assertStatus(self.event, Status.CANCELLED)
+
+    def test_promoter_cannot_cancel_even_their_own_event(self):
+        with self.assertRaises(EventPermissionError):
+            cancel_event(user=self.promoter, event=self.event)
+
+        self.assertStatus(self.event, Status.PUBLISHED)
+
+    def test_only_published_events_can_be_cancelled(self):
+        for status in (Status.DRAFT, Status.PENDING_APPROVAL, Status.CANCELLED):
+            with self.subTest(status=status):
+                event = self.make_event(status=status)
+
+                with self.assertRaises(InvalidEventTransitionError):
+                    cancel_event(user=self.owner, event=event)
+
+                self.assertStatus(event, status)
+
+    def test_pending_bookings_are_cancelled(self):
+        booking = self.book()
+
+        cancel_event(user=self.owner, event=self.event)
+
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.CANCELLED)
+
+    def test_confirmed_bookings_and_their_tickets_are_cancelled(self):
+        booking = self.book(confirm=True)
+        self.assertEqual(self.ticket_statuses(booking), {Ticket.Status.VALID})
+
+        cancel_event(user=self.owner, event=self.event)
+
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.CANCELLED)
+        self.assertEqual(self.ticket_statuses(booking), {Ticket.Status.CANCELLED})
+
+    def test_records_are_kept_not_deleted(self):
+        self.book(confirm=True)
+        self.book(quantity=1)
+
+        cancel_event(user=self.owner, event=self.event)
+
+        self.assertEqual(Booking.objects.count(), 2)
+        self.assertEqual(Ticket.objects.count(), 2)
+
+    def test_used_tickets_are_left_alone(self):
+        booking = self.book(quantity=1, confirm=True)
+        Ticket.objects.filter(booking_item__booking=booking).update(
+            status=Ticket.Status.USED,
+            scanned_at=timezone.now(),
+        )
+
+        cancel_event(user=self.owner, event=self.event)
+
+        self.assertEqual(self.ticket_statuses(booking), {Ticket.Status.USED})
+
+    def test_other_events_bookings_are_untouched(self):
+        other_event = self.make_event(status=Status.PUBLISHED, title="Other gig")
+        other_booking = self.book(
+            confirm=True,
+            ticket_type=other_event.ticket_types.get(),
+        )
+
+        cancel_event(user=self.owner, event=self.event)
+
+        other_booking.refresh_from_db()
+        self.assertEqual(other_booking.status, Booking.Status.CONFIRMED)
+        self.assertEqual(
+            self.ticket_statuses(other_booking), {Ticket.Status.VALID}
+        )
+
+    def test_already_cancelled_bookings_stay_cancelled(self):
+        booking = self.book()
+        cancel_booking(user=self.customer, reference=booking.reference)
+        self.ticket_type.refresh_from_db()
+        stock_before = self.ticket_type.quantity_available
+
+        cancel_event(user=self.owner, event=self.event)
+
+        booking.refresh_from_db()
+        self.ticket_type.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.CANCELLED)
+        self.assertEqual(self.ticket_type.quantity_available, stock_before)
+
+    def test_stock_is_left_as_it_was(self):
+        self.book(quantity=2)
+        self.ticket_type.refresh_from_db()
+        stock_before = self.ticket_type.quantity_available
+
+        cancel_event(user=self.owner, event=self.event)
+
+        self.ticket_type.refresh_from_db()
+        self.assertEqual(self.ticket_type.quantity_available, stock_before)
+
+    def test_cannot_book_a_cancelled_event(self):
+        cancel_event(user=self.owner, event=self.event)
+
+        with self.assertRaises(EventNotPublishedError):
+            self.book()
+
+    def test_pending_booking_cannot_be_confirmed_after_cancellation(self):
+        booking = self.book()
+        cancel_event(user=self.owner, event=self.event)
+
+        with self.assertRaises(TicketingError):
+            confirm_booking(user=self.customer, reference=booking.reference)

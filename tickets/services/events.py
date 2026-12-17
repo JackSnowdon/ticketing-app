@@ -6,7 +6,7 @@ from tickets.exceptions import (
     EventValidationError,
     InvalidEventTransitionError,
 )
-from tickets.models import Event
+from tickets.models import Booking, BookingItem, Event, Ticket
 from tickets.services.policy import Action, can_on_event
 
 Status = Event.Status
@@ -38,6 +38,7 @@ def _transition(
     allowed_from,
     to_status,
     validate=False,
+    after=None,
 ):
     locked = (
         Event.objects
@@ -60,6 +61,9 @@ def _transition(
 
     locked.status = to_status
     locked.save(update_fields=["status", "updated_at"])
+
+    if after is not None:
+        after(locked)
 
     return locked
 
@@ -96,4 +100,41 @@ def reject_event(*, user, event):
         verb="reject",
         allowed_from={Status.PENDING_APPROVAL},
         to_status=Status.DRAFT,
+    )
+
+
+def _cancel_bookings_for(event):
+    booking_ids = list(
+        Booking.objects
+        .select_for_update()
+        .filter(
+            pk__in=BookingItem.objects
+            .filter(ticket_type__event=event)
+            .values("booking_id"),
+            status__in=[Booking.Status.PENDING, Booking.Status.CONFIRMED],
+        )
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+
+    Ticket.objects.filter(
+        booking_item__booking_id__in=booking_ids,
+        status=Ticket.Status.VALID,
+    ).update(status=Ticket.Status.CANCELLED)
+
+    Booking.objects.filter(pk__in=booking_ids).update(
+        status=Booking.Status.CANCELLED,
+        updated_at=timezone.now(),
+    )
+
+
+def cancel_event(*, user, event):
+    return _transition(
+        user=user,
+        event=event,
+        action=Action.CANCEL_EVENTS,
+        verb="cancel",
+        allowed_from={Status.PUBLISHED},
+        to_status=Status.CANCELLED,
+        after=_cancel_bookings_for,
     )
