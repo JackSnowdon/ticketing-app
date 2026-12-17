@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from tickets.exceptions import (
@@ -9,7 +10,7 @@ from tickets.exceptions import (
     EventValidationError,
     InvalidEventTransitionError,
 )
-from tickets.models import Booking, BookingItem, Event, Ticket
+from tickets.models import Booking, BookingItem, Event, Ticket, VenueMembership
 from tickets.services.policy import Action, can_on_event
 
 Status = Event.Status
@@ -160,3 +161,24 @@ def available_actions(user, event):
             actions.append(name)
 
     return actions
+
+
+def events_managed_by(user):
+    if user is None or not user.is_authenticated:
+        return Event.objects.none()
+
+    if user.is_superuser:
+        return Event.objects.all()
+
+    memberships = VenueMembership.objects.filter(user=user)
+    owned_venues = memberships.filter(
+        role=VenueMembership.Role.OWNER
+    ).values("venue_id")
+    promoter_venues = memberships.filter(
+        role=VenueMembership.Role.PROMOTER
+    ).values("venue_id")
+
+    return Event.objects.filter(
+        Q(venue_id__in=owned_venues)
+        | Q(venue_id__in=promoter_venues, created_by=user)
+    )
