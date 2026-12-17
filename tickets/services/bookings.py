@@ -141,6 +141,7 @@ def cancel_booking(*, user, reference: str) -> Booking:
     return booking
 
 # Lock order: event first, then booking (same as cancel_event) to avoid deadlocks.
+
 @transaction.atomic
 def confirm_booking(*, user, reference: str) -> Booking:
     try:

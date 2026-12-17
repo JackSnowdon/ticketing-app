@@ -102,7 +102,7 @@ def reject_event(*, user, event):
         to_status=Status.DRAFT,
     )
 
-
+# Lock order: event first, then bookings (same as confirm_booking).
 def _cancel_bookings_for(event):
     booking_ids = list(
         Booking.objects
