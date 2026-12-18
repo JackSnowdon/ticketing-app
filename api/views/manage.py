@@ -1,7 +1,14 @@
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.filters import OrderingFilter
 from rest_framework import generics, permissions
 
-from api.serializers.manage import ManageVenueSerializer
+from api.serializers.manage import (
+    ManageEventDetailSerializer,
+    ManageEventListSerializer,
+    ManageVenueSerializer,
+)
 from tickets.models import VenueMembership
+from tickets.services.events import events_managed_by
 
 
 class ManageVenueListAPIView(generics.ListAPIView):
@@ -22,4 +29,34 @@ class ManageVenueListAPIView(generics.ListAPIView):
                 ],
             )
             .select_related("venue")
+        )
+
+
+class ManageEventListAPIView(generics.ListAPIView):
+    """Handles GET /api/manage/events/."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ManageEventListSerializer
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["status", "venue"]
+    ordering = ["starts_at"]
+
+    def get_queryset(self):
+        return (
+            events_managed_by(self.request.user)
+            .select_related("venue", "created_by")
+        )
+
+
+class ManageEventDetailAPIView(generics.RetrieveAPIView):
+    """Handles GET /api/manage/events/<id>/."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ManageEventDetailSerializer
+
+    def get_queryset(self):
+        return (
+            events_managed_by(self.request.user)
+            .select_related("venue", "created_by")
+            .prefetch_related("ticket_types")
         )
