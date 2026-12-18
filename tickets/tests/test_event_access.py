@@ -4,7 +4,7 @@ from tickets.models import Event, Venue, VenueMembership
 from tickets.services.events import available_actions, events_managed_by
 from tickets.services.policy import load_roles
 from tickets.tests.factories import create_user
-from tickets.tests.test_event_transitions import EventTransitionTestCase
+from tickets.tests.base import EventTransitionTestCase
 
 Role = VenueMembership.Role
 Status = Event.Status

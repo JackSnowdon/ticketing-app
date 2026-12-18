@@ -10,7 +10,7 @@ from tickets.exceptions import (
 )
 
 from tickets.tests.factories import create_user
-from tickets.tests.test_event_transitions import EventTransitionTestCase
+from tickets.tests.base import EventTransitionTestCase
 
 
 class CreateDraftEventTests(EventTransitionTestCase):
