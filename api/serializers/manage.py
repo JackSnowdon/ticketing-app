@@ -1,8 +1,8 @@
 from rest_framework import serializers
 
 from api.serializers.events import VenueSerializer
-from tickets.models import Event, TicketType, VenueMembership
-from tickets.services.events import available_actions
+from tickets.models import Event, TicketType, Venue, VenueMembership
+from tickets.services.events import available_actions, venues_managed_by
 
 
 class ManageVenueSerializer(serializers.ModelSerializer):
@@ -66,3 +66,68 @@ class ManageEventDetailSerializer(ManageEventListSerializer):
             "description",
             "ticket_types",
         ]
+
+
+class ManageTicketTypeInputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TicketType
+        fields = ["name", "price", "quantity_total", "max_per_booking"]
+        extra_kwargs = {
+            "price": {"min_value": 0},
+            "quantity_total": {"min_value": 1},
+            "max_per_booking": {"min_value": 1},
+        }
+
+    def validate(self, attrs):
+        max_per_booking = attrs.get("max_per_booking")
+
+        if max_per_booking is not None and max_per_booking > attrs["quantity_total"]:
+            raise serializers.ValidationError(
+                {"max_per_booking": "Cannot exceed the total quantity."}
+            )
+
+        return attrs
+
+
+class ManageEventWriteSerializer(serializers.ModelSerializer):
+    venue = serializers.PrimaryKeyRelatedField(queryset=Venue.objects.none())
+    ticket_types = ManageTicketTypeInputSerializer(many=True, required=False)
+
+    class Meta:
+        model = Event
+        fields = [
+            "venue",
+            "title",
+            "description",
+            "starts_at",
+            "doors_open_at",
+            "ticket_types",
+        ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+
+        if request is not None:
+            self.fields["venue"].queryset = venues_managed_by(request.user)
+
+    def validate_ticket_types(self, value):
+        names = [item["name"].strip().lower() for item in value]
+
+        if len(names) != len(set(names)):
+            raise serializers.ValidationError(
+                "Ticket type names must be unique within an event."
+            )
+
+        return value
+
+    def validate(self, attrs):
+        starts_at = attrs.get("starts_at")
+        doors_open_at = attrs.get("doors_open_at")
+
+        if starts_at and doors_open_at and doors_open_at > starts_at:
+            raise serializers.ValidationError(
+                {"doors_open_at": "Doors cannot open after the event starts."}
+            )
+
+        return attrs

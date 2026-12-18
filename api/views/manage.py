@@ -1,14 +1,16 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import OrderingFilter
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
 
 from api.serializers.manage import (
     ManageEventDetailSerializer,
     ManageEventListSerializer,
+    ManageEventWriteSerializer,
     ManageVenueSerializer,
 )
 from tickets.models import VenueMembership
-from tickets.services.events import events_managed_by
+from tickets.services.events import create_draft_event, events_managed_by
 from tickets.services.policy import load_roles
 
 
@@ -40,11 +42,10 @@ class ManageVenueListAPIView(RolesContextMixin, generics.ListAPIView):
         )
 
 
-class ManageEventListAPIView(RolesContextMixin, generics.ListAPIView):
+class ManageEventListAPIView(RolesContextMixin, generics.ListCreateAPIView):
     """Handles GET /api/manage/events/."""
 
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = ManageEventListSerializer
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_fields = ["status", "venue"]
     ordering = ["starts_at"]
@@ -54,6 +55,26 @@ class ManageEventListAPIView(RolesContextMixin, generics.ListAPIView):
             events_managed_by(self.request.user)
             .select_related("venue", "created_by")
         )
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return ManageEventWriteSerializer
+        return ManageEventListSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        event = create_draft_event(request.user, serializer.validated_data)
+
+        event = (
+            self.get_queryset()
+            .prefetch_related("ticket_types")
+            .get(pk=event.pk)
+        )
+        output = ManageEventDetailSerializer(
+            event, context=self.get_serializer_context()
+        )
+        return Response(output.data, status=status.HTTP_201_CREATED)
 
 
 class ManageEventDetailAPIView(RolesContextMixin, generics.RetrieveAPIView):
