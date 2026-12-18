@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -84,3 +84,35 @@ def create_ticket(booking_item, **kwargs):
         reference=build_ticket_reference(booking, number),
         **kwargs,
     )
+
+
+def create_event_at_venue(
+    *,
+    venue,
+    created_by=None,
+    status=Event.Status.DRAFT,
+    with_ticket_type=True,
+    **overrides,
+):
+    now = timezone.now()
+    values = {
+        "title": "Gig",
+        "venue": venue,
+        "starts_at": now + timedelta(days=7),
+        "doors_open_at": now + timedelta(days=7, hours=-1),
+        "status": status,
+        "created_by": created_by,
+    }
+    values.update(overrides)
+    event = Event.objects.create(**values)
+
+    if with_ticket_type:
+        TicketType.objects.create(
+            event=event,
+            name="Standard",
+            price=10,
+            quantity_total=50,
+            quantity_available=50,
+        )
+
+    return event

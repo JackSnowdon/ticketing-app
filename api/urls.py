@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, include
 
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
@@ -24,7 +24,10 @@ urlpatterns = [
         EventDetailAPIView.as_view(),
         name="event-detail",
     ),
-    path("bookings/", BookingListCreateAPIView.as_view(), name="booking-list"),
+    path(
+        "bookings/", 
+        BookingListCreateAPIView.as_view(), 
+        name="booking-list"),
     path(
         "bookings/<str:reference>/",
         BookingDetailAPIView.as_view(),
@@ -65,4 +68,5 @@ urlpatterns = [
         MeAPIView.as_view(),
         name="me",
     ),
+    path("manage/", include("api.manage_urls")),
 ]

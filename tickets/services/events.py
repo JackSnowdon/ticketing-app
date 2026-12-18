@@ -10,8 +10,16 @@ from tickets.exceptions import (
     EventValidationError,
     InvalidEventTransitionError,
 )
-from tickets.models import Booking, BookingItem, Event, Ticket, VenueMembership
-from tickets.services.policy import Action, can_on_event
+from tickets.models import (
+    Booking, 
+    BookingItem, 
+    Event, 
+    Ticket, 
+    TicketType,
+    Venue,
+    VenueMembership
+)
+from tickets.services.policy import ROLE_PERMISSIONS, Action, can, can_on_event
 
 Status = Event.Status
 
@@ -146,17 +154,17 @@ def cancel_event(*, user, event):
     return _transition(user=user, event=event, transition=TRANSITIONS["cancel"])
 
 
-def available_actions(user, event):
+def available_actions(user, event, *, roles=None):
     actions = []
 
     if event.status == Status.DRAFT and can_on_event(
-        user, Action.MANAGE_EVENTS, event
+        user, Action.MANAGE_EVENTS, event, roles=roles
     ):
         actions.append("edit")
 
     for name, transition in TRANSITIONS.items():
         if event.status in transition.allowed_from and can_on_event(
-            user, transition.action, event
+            user, transition.action, event, roles=roles
         ):
             actions.append(name)
 
@@ -182,3 +190,75 @@ def events_managed_by(user):
         Q(venue_id__in=owned_venues)
         | Q(venue_id__in=promoter_venues, created_by=user)
     )
+
+
+def venues_managed_by(user):
+    roles = [
+        role
+        for role, permissions in ROLE_PERMISSIONS.items()
+        if Action.MANAGE_EVENTS in permissions
+    ]
+    return Venue.objects.filter(
+        pk__in=VenueMembership.objects.filter(
+            user=user, role__in=roles
+        ).values("venue_id")
+    )
+
+
+@transaction.atomic
+def create_draft_event(user, data):
+    data = dict(data)
+    ticket_types = data.pop("ticket_types", [])
+
+    if not can(user, Action.MANAGE_EVENTS, data["venue"]):
+        raise EventPermissionError("You cannot create events at this venue.")
+
+    event = Event.objects.create(
+        status=Event.Status.DRAFT,
+        created_by=user,
+        **data,
+    )
+    TicketType.objects.bulk_create(
+        [
+            TicketType(
+                event=event,
+                quantity_available=ticket_type["quantity_total"],
+                **ticket_type,
+            )
+            for ticket_type in ticket_types
+        ]
+    )
+    return event
+
+
+@transaction.atomic
+def update_draft_event(user, event, data):
+    event = Event.objects.select_for_update().select_related("venue").get(pk=event.pk)
+
+    if not can_on_event(user, Action.MANAGE_EVENTS, event):
+        raise EventPermissionError("You cannot edit this event.")
+
+    if event.status != Event.Status.DRAFT:
+        raise InvalidEventTransitionError("Only draft events can be edited.")
+
+    data = dict(data)
+    ticket_types = data.pop("ticket_types", None)
+
+    for field, value in data.items():
+        setattr(event, field, value)
+    event.save()
+
+    if ticket_types is not None:
+        event.ticket_types.all().delete()
+        TicketType.objects.bulk_create(
+            [
+                TicketType(
+                    event=event,
+                    quantity_available=item["quantity_total"],
+                    **item,
+                )
+                for item in ticket_types
+            ]
+        )
+
+    return event
