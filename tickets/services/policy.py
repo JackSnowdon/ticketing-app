@@ -41,7 +41,18 @@ PROMOTER_OWN_EVENTS_ONLY = {
 }
 
 
-def get_role(user, venue):
+def load_roles(user):
+    return dict(
+        VenueMembership.objects
+        .filter(user=user)
+        .values_list("venue_id", "role")
+    )
+
+
+def get_role(user, venue, roles=None):
+    if roles is not None:
+        return roles.get(venue.pk)
+
     return (
         VenueMembership.objects.filter(user=user, venue=venue)
         .values_list("role", flat=True)
@@ -49,14 +60,14 @@ def get_role(user, venue):
     )
 
 
-def can(user, action, venue):
+def can(user, action, venue, *, roles=None):
     if user is None or not user.is_authenticated or not user.is_active:
         return False
 
     if user.is_superuser:
         return True
 
-    role = get_role(user, venue)
+    role = get_role(user, venue, roles)
 
     if role is None:
         return False
@@ -64,8 +75,8 @@ def can(user, action, venue):
     return action in ROLE_PERMISSIONS[role]
 
 
-def can_on_event(user, action, event):
-    if not can(user, action, event.venue):
+def can_on_event(user, action, event, *, roles=None):
+    if not can(user, action, event.venue, roles=roles):
         return False
 
     if user.is_superuser:
@@ -73,7 +84,7 @@ def can_on_event(user, action, event):
 
     if (
         action in PROMOTER_OWN_EVENTS_ONLY
-        and get_role(user, event.venue) == Role.PROMOTER
+        and get_role(user, event.venue, roles) == Role.PROMOTER
     ):
         return event.created_by_id == user.id
 

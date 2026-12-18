@@ -1,4 +1,7 @@
 from django.urls import reverse
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -129,6 +132,30 @@ class ManageEventListTests(ManageEventTestCase):
         self.assertEqual(
             [row["id"] for row in response.data["results"]], [draft.pk]
         )
+
+    # count_queries is a helper method to check how many database queries are executed when fetching the event list. 
+    # This is useful for ensuring that the number of queries does not grow with the number of events, 
+    # which could indicate an N+1 query problem.
+
+    # Implementing fix to look up a users role once and hand that to the policy code
+
+    def count_queries(self):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return len(queries)
+
+    def test_query_count_does_not_grow_with_the_number_of_events(self):
+        self.client.force_authenticate(self.owner)
+        self.make_event()
+        baseline = self.count_queries()
+
+        for value in Status.values:
+            self.make_event(status=value)
+            self.make_event(status=value)
+
+        self.assertEqual(self.count_queries(), baseline)
 
 
 class ManageEventDetailTests(ManageEventTestCase):

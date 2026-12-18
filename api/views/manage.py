@@ -9,9 +9,17 @@ from api.serializers.manage import (
 )
 from tickets.models import VenueMembership
 from tickets.services.events import events_managed_by
+from tickets.services.policy import load_roles
 
 
-class ManageVenueListAPIView(generics.ListAPIView):
+class RolesContextMixin:
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["roles"] = load_roles(self.request.user)
+        return context
+
+
+class ManageVenueListAPIView(generics.ListAPIView, RolesContextMixin):
     """Handles GET /api/manage/venues/."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -32,7 +40,7 @@ class ManageVenueListAPIView(generics.ListAPIView):
         )
 
 
-class ManageEventListAPIView(generics.ListAPIView):
+class ManageEventListAPIView(generics.ListAPIView, RolesContextMixin):
     """Handles GET /api/manage/events/."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -48,7 +56,7 @@ class ManageEventListAPIView(generics.ListAPIView):
         )
 
 
-class ManageEventDetailAPIView(generics.RetrieveAPIView):
+class ManageEventDetailAPIView(generics.RetrieveAPIView, RolesContextMixin):
     """Handles GET /api/manage/events/<id>/."""
 
     permission_classes = [permissions.IsAuthenticated]

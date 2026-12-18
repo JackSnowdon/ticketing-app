@@ -146,17 +146,17 @@ def cancel_event(*, user, event):
     return _transition(user=user, event=event, transition=TRANSITIONS["cancel"])
 
 
-def available_actions(user, event):
+def available_actions(user, event, *, roles=None):
     actions = []
 
     if event.status == Status.DRAFT and can_on_event(
-        user, Action.MANAGE_EVENTS, event
+        user, Action.MANAGE_EVENTS, event, roles=roles
     ):
         actions.append("edit")
 
     for name, transition in TRANSITIONS.items():
         if event.status in transition.allowed_from and can_on_event(
-            user, transition.action, event
+            user, transition.action, event, roles=roles
         ):
             actions.append(name)
 

@@ -51,7 +51,11 @@ class ManageEventListSerializer(serializers.ModelSerializer):
         ]
 
     def get_actions(self, obj):
-        return available_actions(self.context["request"].user, obj)
+        return available_actions(
+            self.context["request"].user,
+            obj,
+            roles=self.context.get("roles"),
+        )
 
 
 class ManageEventDetailSerializer(ManageEventListSerializer):
