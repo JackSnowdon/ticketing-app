@@ -19,7 +19,7 @@ class RolesContextMixin:
         return context
 
 
-class ManageVenueListAPIView(generics.ListAPIView, RolesContextMixin):
+class ManageVenueListAPIView(RolesContextMixin, generics.ListAPIView):
     """Handles GET /api/manage/venues/."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -40,7 +40,7 @@ class ManageVenueListAPIView(generics.ListAPIView, RolesContextMixin):
         )
 
 
-class ManageEventListAPIView(generics.ListAPIView, RolesContextMixin):
+class ManageEventListAPIView(RolesContextMixin, generics.ListAPIView):
     """Handles GET /api/manage/events/."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -56,7 +56,7 @@ class ManageEventListAPIView(generics.ListAPIView, RolesContextMixin):
         )
 
 
-class ManageEventDetailAPIView(generics.RetrieveAPIView, RolesContextMixin):
+class ManageEventDetailAPIView(RolesContextMixin, generics.RetrieveAPIView):
     """Handles GET /api/manage/events/<id>/."""
 
     permission_classes = [permissions.IsAuthenticated]

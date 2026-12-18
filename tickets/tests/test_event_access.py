@@ -2,6 +2,7 @@ from django.contrib.auth.models import AnonymousUser
 
 from tickets.models import Event, Venue, VenueMembership
 from tickets.services.events import available_actions, events_managed_by
+from tickets.services.policy import load_roles
 from tickets.tests.factories import create_user
 from tickets.tests.test_event_transitions import EventTransitionTestCase
 
@@ -100,3 +101,29 @@ class EventsManagedByTests(EventTransitionTestCase):
         event = self.make_event()
 
         self.assertEqual(list(events_managed_by(admin)), [event])
+
+
+class PreloadedRolesTests(EventTransitionTestCase):
+    def test_load_roles_maps_venue_ids_to_roles(self):
+        self.assertEqual(
+            load_roles(self.promoter), {self.venue.pk: Role.PROMOTER}
+        )
+
+    def test_available_actions_with_preloaded_roles_makes_no_queries(self):
+        event = self.make_event()
+        event = Event.objects.select_related("venue").get(pk=event.pk)
+        roles = load_roles(self.owner)
+
+        with self.assertNumQueries(0):
+            available_actions(self.owner, event, roles=roles)
+
+    def test_preloaded_roles_give_the_same_answers_as_the_database(self):
+        event = self.make_event()
+        event = Event.objects.select_related("venue").get(pk=event.pk)
+
+        for user in (self.owner, self.promoter, self.other_promoter, self.outsider):
+            with self.subTest(user=user.username):
+                self.assertEqual(
+                    available_actions(user, event, roles=load_roles(user)),
+                    available_actions(user, event),
+                )
