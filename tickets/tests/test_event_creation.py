@@ -1,11 +1,13 @@
 from datetime import timedelta
 from unittest import mock
 
-from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from tickets.models import Event, TicketType, VenueMembership
 from tickets.services.events import create_draft_event
+from tickets.exceptions import (
+    EventPermissionError,
+)
 
 from tickets.tests.factories import create_user
 from tickets.tests.test_event_transitions import EventTransitionTestCase
@@ -48,7 +50,7 @@ class CreateDraftEventTests(EventTransitionTestCase):
     def test_users_without_manage_rights_are_refused(self):
         for user in (self.door, self.outsider):
             with self.subTest(user=user.username):
-                with self.assertRaises(PermissionDenied):
+                with self.assertRaises(EventPermissionError):
                     create_draft_event(user, self.data())
 
         self.assertEqual(Event.objects.count(), 0)

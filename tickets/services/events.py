@@ -1,7 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -212,7 +211,7 @@ def create_draft_event(user, data):
     ticket_types = data.pop("ticket_types", [])
 
     if not can(user, Action.MANAGE_EVENTS, data["venue"]):
-        raise PermissionDenied("You cannot create events at this venue.")
+        raise EventPermissionError("You cannot create events at this venue.")
 
     event = Event.objects.create(
         status=Event.Status.DRAFT,
@@ -229,4 +228,37 @@ def create_draft_event(user, data):
             for ticket_type in ticket_types
         ]
     )
+    return event
+
+
+@transaction.atomic
+def update_draft_event(user, event, data):
+    event = Event.objects.select_for_update().select_related("venue").get(pk=event.pk)
+
+    if not can_on_event(user, Action.MANAGE_EVENTS, event):
+        raise EventPermissionError("You cannot edit this event.")
+
+    if event.status != Event.Status.DRAFT:
+        raise InvalidEventTransitionError("Only draft events can be edited.")
+
+    data = dict(data)
+    ticket_types = data.pop("ticket_types", None)
+
+    for field, value in data.items():
+        setattr(event, field, value)
+    event.save()
+
+    if ticket_types is not None:
+        event.ticket_types.all().delete()
+        TicketType.objects.bulk_create(
+            [
+                TicketType(
+                    event=event,
+                    quantity_available=item["quantity_total"],
+                    **item,
+                )
+                for item in ticket_types
+            ]
+        )
+
     return event

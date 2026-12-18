@@ -108,7 +108,7 @@ class ManageEventWriteSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
 
-        if request is not None:
+        if request is not None and "venue" in self.fields:
             self.fields["venue"].queryset = venues_managed_by(request.user)
 
     def validate_ticket_types(self, value):
@@ -122,8 +122,10 @@ class ManageEventWriteSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        starts_at = attrs.get("starts_at")
-        doors_open_at = attrs.get("doors_open_at")
+        starts_at = attrs.get("starts_at", getattr(self.instance, "starts_at", None))
+        doors_open_at = attrs.get(
+            "doors_open_at", getattr(self.instance, "doors_open_at", None)
+        )
 
         if starts_at and doors_open_at and doors_open_at > starts_at:
             raise serializers.ValidationError(
@@ -131,3 +133,18 @@ class ManageEventWriteSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+
+class ManageEventUpdateSerializer(ManageEventWriteSerializer):
+    venue = None
+
+    class Meta(ManageEventWriteSerializer.Meta):
+        fields = [
+            name
+            for name in ManageEventWriteSerializer.Meta.fields
+            if name != "venue"
+        ]
+        extra_kwargs = {
+            "title": {"required": False},
+            "starts_at": {"required": False},
+        }

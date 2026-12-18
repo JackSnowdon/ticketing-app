@@ -6,11 +6,12 @@ from rest_framework.response import Response
 from api.serializers.manage import (
     ManageEventDetailSerializer,
     ManageEventListSerializer,
+    ManageEventUpdateSerializer,
     ManageEventWriteSerializer,
     ManageVenueSerializer,
 )
 from tickets.models import VenueMembership
-from tickets.services.events import create_draft_event, events_managed_by
+from tickets.services.events import create_draft_event, events_managed_by, update_draft_event
 from tickets.services.policy import load_roles
 
 
@@ -77,7 +78,7 @@ class ManageEventListAPIView(RolesContextMixin, generics.ListCreateAPIView):
         return Response(output.data, status=status.HTTP_201_CREATED)
 
 
-class ManageEventDetailAPIView(RolesContextMixin, generics.RetrieveAPIView):
+class ManageEventDetailAPIView(RolesContextMixin, generics.RetrieveUpdateAPIView):
     """Handles GET /api/manage/events/<id>/."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -89,3 +90,22 @@ class ManageEventDetailAPIView(RolesContextMixin, generics.RetrieveAPIView):
             .select_related("venue", "created_by")
             .prefetch_related("ticket_types")
         )
+
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_serializer_class(self):
+        if self.request.method == "PATCH":
+            return ManageEventUpdateSerializer
+        return ManageEventDetailSerializer
+
+    def update(self, request, *args, **kwargs):
+        event = self.get_object()
+        serializer = self.get_serializer(event, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        update_draft_event(request.user, event, serializer.validated_data)
+
+        event = self.get_queryset().get(pk=event.pk)
+        output = ManageEventDetailSerializer(
+            event, context=self.get_serializer_context()
+        )
+        return Response(output.data)
